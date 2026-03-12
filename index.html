@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mô hình 3D Cấu trúc Nucleotide</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f8fafc;
+        margin: 0;
+      }
+      canvas {
+        display: block;
+        outline: none;
+      }
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: rgba(15, 23, 42, 0.5);
+        border-radius: 4px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: rgba(59, 130, 246, 0.5);
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- 1. Thư viện React (Bản chạy trực tiếp không cần cài đặt) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 2. Thư viện Three.js (Bản r128 tương thích hoàn hảo khi mở file offline) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+
+    <!-- 3. Mã nguồn ứng dụng (Trích xuất chính xác từ web) -->
+    <script type="text/babel">
+      const { useState, useEffect, useRef } = React;
+
+      // SVG Icons (Thay thế cho lucide-react để chạy độc lập)
+      const AtomIcon = () => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mr-2 w-6 h-6"
+        >
+          <circle cx="12" cy="12" r="1" />
+          <path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z" />
+          <path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z" />
+        </svg>
+      );
+      const TagIcon = () => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mr-1 w-4 h-4 shrink-0"
+        >
+          <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42l-8.704-8.704z" />
+          <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+        </svg>
+      );
+      const ArrowIcon = () => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mr-2 w-4 h-4 shrink-0"
+        >
+          <path d="M16 3h5v5" />
+          <path d="M21 3 9 15" />
+          <path d="M3 21h5v-5" />
+          <path d="M3 21l12-12" />
+        </svg>
+      );
+      const EyeIcon = () => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mr-2 w-4 h-4 shrink-0"
+        >
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      );
+      const EyeOffIcon = () => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mr-2 w-4 h-4 shrink-0"
+        >
+          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+          <line x1="2" x2="22" y1="2" y2="22" />
+        </svg>
+      );
+
+      function NucleotideApp() {
+        const containerRef = useRef(null);
+        const nucleotideGroupRef = useRef(null);
+        const [isRNA, setIsRNA] = useState(false);
+        const [isKeyPointsHidden, setIsKeyPointsHidden] = useState(false);
+        const rnaElementsRef = useRef({ o2: null, bond: null });
+
+        useEffect(() => {
+          if (!containerRef.current || !window.THREE) return;
+          const container = containerRef.current;
+
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x0f172a);
+
+          const camera = new THREE.PerspectiveCamera(
+            45,
+            container.clientWidth / container.clientHeight,
+            0.1,
+            100,
+          );
+          camera.position.z = 12;
+          camera.position.y = 2;
+
+          const renderer = new THREE.WebGLRenderer({ antialias: true });
+          renderer.setSize(container.clientWidth, container.clientHeight);
+          container.appendChild(renderer.domElement);
+
+          // Sử dụng THREE.OrbitControls từ thư viện Global
+          const controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.05;
+          controls.autoRotate = true;
+          controls.autoRotateSpeed = 1.5;
+
+          const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+          scene.add(ambientLight);
+          const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
+          dirLight1.position.set(10, 20, 10);
+          scene.add(dirLight1);
+          const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.8);
+          dirLight2.position.set(-10, -10, -10);
+          scene.add(dirLight2);
+
+          const nucleotide = new THREE.Group();
+          nucleotideGroupRef.current = nucleotide;
+          scene.add(nucleotide);
+
+          const matP = new THREE.MeshPhongMaterial({
+            color: 0xf97316,
+            shininess: 100,
+            specular: 0x444444,
+          });
+          const matO = new THREE.MeshPhongMaterial({
+            color: 0xef4444,
+            shininess: 100,
+            specular: 0x444444,
+          });
+          const matC = new THREE.MeshPhongMaterial({
+            color: 0x6b7280,
+            shininess: 100,
+            specular: 0x444444,
+          });
+          const matN = new THREE.MeshPhongMaterial({
+            color: 0x3b82f6,
+            shininess: 100,
+            specular: 0x444444,
+          });
+          const matBond = new THREE.MeshPhongMaterial({
+            color: 0xe2e8f0,
+            shininess: 50,
+            specular: 0x222222,
+          });
+
+          function addAtom(x, y, z, mat, size = 0.4) {
+            const geom = new THREE.SphereGeometry(size, 16, 16);
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.set(x, y, z);
+            nucleotide.add(mesh);
+            return mesh;
+          }
+
+          function addBond(p1, p2) {
+            const dist = p1.distanceTo(p2);
+            const geom = new THREE.CylinderGeometry(0.1, 0.1, dist, 8);
+            const mesh = new THREE.Mesh(geom, matBond);
+            mesh.position.copy(p1).lerp(p2, 0.5);
+            mesh.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 1, 0),
+              p2.clone().sub(p1).normalize(),
+            );
+            nucleotide.add(mesh);
+            return mesh;
+          }
+
+          const pC1 = new THREE.Vector3(2, 0, 1);
+          const pC2 = new THREE.Vector3(1, -1, 2);
+          const pC3 = new THREE.Vector3(-1, -1, 1.5);
+          const pC4 = new THREE.Vector3(-1, 0, 0);
+          const pO0 = new THREE.Vector3(0.5, 1, 0);
+
+          addAtom(pC1.x, pC1.y, pC1.z, matC);
+          addAtom(pC2.x, pC2.y, pC2.z, matC);
+          addAtom(pC3.x, pC3.y, pC3.z, matC);
+          addAtom(pC4.x, pC4.y, pC4.z, matC);
+          addAtom(pO0.x, pO0.y, pO0.z, matO);
+
+          addBond(pC1, pC2);
+          addBond(pC2, pC3);
+          addBond(pC3, pC4);
+          addBond(pC4, pO0);
+          addBond(pO0, pC1);
+
+          const pO3 = new THREE.Vector3(-1.5, -2, 2.5);
+          addAtom(pO3.x, pO3.y, pO3.z, matO);
+          addBond(pC3, pO3);
+
+          const pO2 = new THREE.Vector3(1.5, -2, 3);
+          const c2OxygenMesh = addAtom(pO2.x, pO2.y, pO2.z, matO);
+          c2OxygenMesh.visible = false;
+          const bondC2O2 = addBond(pC2, pO2);
+          bondC2O2.visible = false;
+
+          rnaElementsRef.current = { o2: c2OxygenMesh, bond: bondC2O2 };
+
+          const pC5 = new THREE.Vector3(-2, 1, -1);
+          addAtom(pC5.x, pC5.y, pC5.z, matC);
+          addBond(pC4, pC5);
+
+          const pO_link = new THREE.Vector3(-2.8, 1.5, -1.5);
+          const pP = new THREE.Vector3(-3.5, 2, -2);
+          addAtom(pO_link.x, pO_link.y, pO_link.z, matO, 0.3);
+          addAtom(pP.x, pP.y, pP.z, matP, 0.6);
+          addBond(pC5, pO_link);
+          addBond(pO_link, pP);
+          addAtom(-4.5, 2, -2, matO);
+          addBond(pP, new THREE.Vector3(-4.5, 2, -2));
+          addAtom(-3.5, 3, -2, matO);
+          addBond(pP, new THREE.Vector3(-3.5, 3, -2));
+          addAtom(-3.5, 2, -3, matO);
+          addBond(pP, new THREE.Vector3(-3.5, 2, -3));
+
+          const pN9 = new THREE.Vector3(2.5, 0, 0);
+          const pC8 = new THREE.Vector3(3.5, 0.8, 0);
+          const pN7 = new THREE.Vector3(4.2, 0, 0);
+          const pC5_base = new THREE.Vector3(3.8, -1.0, 0);
+          const pC4_base = new THREE.Vector3(2.8, -1.0, 0);
+
+          const pC6 = new THREE.Vector3(4.5, -1.8, 0);
+          const pN1 = new THREE.Vector3(4.2, -2.8, 0);
+          const pC2_base = new THREE.Vector3(3.2, -3.0, 0);
+          const pN3 = new THREE.Vector3(2.5, -2.2, 0);
+
+          addAtom(pN9.x, pN9.y, pN9.z, matN);
+          addAtom(pC8.x, pC8.y, pC8.z, matC);
+          addAtom(pN7.x, pN7.y, pN7.z, matN);
+          addAtom(pC5_base.x, pC5_base.y, pC5_base.z, matC);
+          addAtom(pC4_base.x, pC4_base.y, pC4_base.z, matC);
+          addAtom(pC6.x, pC6.y, pC6.z, matC);
+          addAtom(pN1.x, pN1.y, pN1.z, matN);
+          addAtom(pC2_base.x, pC2_base.y, pC2_base.z, matC);
+          addAtom(pN3.x, pN3.y, pN3.z, matN);
+
+          addBond(pC1, pN9);
+          addBond(pN9, pC8);
+          addBond(pC8, pN7);
+          addBond(pN7, pC5_base);
+          addBond(pC5_base, pC4_base);
+          addBond(pC4_base, pN9);
+          addBond(pC4_base, pC5_base);
+          addBond(pC5_base, pC6);
+          addBond(pC6, pN1);
+          addBond(pN1, pC2_base);
+          addBond(pC2_base, pN3);
+          addBond(pN3, pC4_base);
+
+          function createNucleotideLabel(text, position, textColor) {
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            canvas.width = 300;
+            canvas.height = 80;
+            ctx.font = "bold 32px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.strokeStyle = "rgba(15, 23, 42, 0.9)";
+            ctx.lineWidth = 8;
+            ctx.strokeText(text, 150, 40);
+            ctx.fillStyle = textColor;
+            ctx.fillText(text, 150, 40);
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({
+              map: texture,
+              depthTest: false,
+            });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.position.copy(position);
+            sprite.scale.set(4.5, 1.2, 1);
+            nucleotide.add(sprite);
+          }
+
+          createNucleotideLabel(
+            "Gốc Phosphate",
+            new THREE.Vector3(-4.5, 4.5, -2),
+            "#fdba74",
+          );
+          createNucleotideLabel(
+            "Đường Pentose",
+            new THREE.Vector3(0, -3.5, 1),
+            "#67e8f9",
+          );
+          createNucleotideLabel(
+            "Nitrogenous Base",
+            new THREE.Vector3(6.5, 2.0, 0),
+            "#86efac",
+          );
+
+          function createCarbonLabel(text, basePosition) {
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            canvas.width = 64;
+            canvas.height = 64;
+            ctx.font = "bold 30px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+            ctx.lineWidth = 4;
+            ctx.strokeText(text, 32, 32);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(text, 32, 32);
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({
+              map: texture,
+              depthTest: false,
+            });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.position
+              .copy(basePosition)
+              .add(new THREE.Vector3(0.5, 0.5, 0));
+            sprite.scale.set(0.8, 0.8, 1);
+            nucleotide.add(sprite);
+          }
+
+          createCarbonLabel("1'", pC1);
+          createCarbonLabel("2'", pC2);
+          createCarbonLabel("3'", pC3);
+          createCarbonLabel("4'", pC4);
+          createCarbonLabel("5'", pC5);
+
+          nucleotide.position.set(0, 0, 0);
+
+          let animationId;
+          function animate() {
+            animationId = requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+          }
+          animate();
+
+          const handleResize = () => {
+            if (container.clientWidth > 0) {
+              camera.aspect = container.clientWidth / container.clientHeight;
+              camera.updateProjectionMatrix();
+              renderer.setSize(container.clientWidth, container.clientHeight);
+            }
+          };
+          window.addEventListener("resize", handleResize);
+
+          return () => {
+            window.removeEventListener("resize", handleResize);
+            cancelAnimationFrame(animationId);
+            renderer.dispose();
+            if (container.contains(renderer.domElement)) {
+              container.removeChild(renderer.domElement);
+            }
+          };
+        }, []);
+
+        useEffect(() => {
+          if (rnaElementsRef.current.o2 && rnaElementsRef.current.bond) {
+            rnaElementsRef.current.o2.visible = isRNA;
+            rnaElementsRef.current.bond.visible = isRNA;
+          }
+        }, [isRNA]);
+
+        // HÀM XUẤT FILE 3D CHO POWERPOINT
+        const exportToGLB = () => {
+          if (!nucleotideGroupRef.current || !window.THREE.GLTFExporter) return;
+
+          const exporter = new THREE.GLTFExporter();
+          exporter.parse(
+            nucleotideGroupRef.current,
+            function (result) {
+              const blob = new Blob([result], {
+                type: "application/octet-stream",
+              });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "MoHinh_Nucleotide.glb";
+              link.click();
+              URL.revokeObjectURL(url);
+            },
+            { binary: true }, // Xuất ra file .glb chuẩn
+          );
+        };
+
+        return (
+          <div className="max-w-6xl mx-auto p-4 md:p-8">
+            <h3 className="text-xl font-bold text-blue-700 mb-4 border-b border-blue-100 pb-2 flex items-center">
+              <AtomIcon /> Cấu trúc 1 đơn phân Nucleotide
+            </h3>
+            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+              <div className="relative w-full h-[450px] md:h-[500px] bg-slate-900 rounded-xl overflow-hidden shadow-inner border-2 border-slate-800 mb-4 mt-2 group">
+                <div
+                  ref={containerRef}
+                  className="w-full h-full cursor-grab active:cursor-grabbing"
+                ></div>
+
+                <div className="absolute bottom-4 left-4 bg-slate-800/80 backdrop-blur-sm border border-slate-600 p-3 rounded-lg text-white text-xs space-y-2 pointer-events-none">
+                  <div className="font-bold border-b border-slate-600 pb-1 mb-1 text-slate-300">
+                    Chú giải nguyên tử
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    <div className="flex items-center">
+                      <div className="w-3 h-3 rounded-full bg-orange-500 mr-2 border border-white/20"></div>{" "}
+                      Phosphorus (P)
+                    </div>
+                    <div className="flex items-center">
+                      <div className="w-3 h-3 rounded-full bg-red-500 mr-2 border border-white/20"></div>{" "}
+                      Oxygen (O)
+                    </div>
+                    <div className="flex items-center">
+                      <div className="w-3 h-3 rounded-full bg-gray-400 mr-2 border border-white/20"></div>{" "}
+                      Carbon (C)
+                    </div>
+                    <div className="flex items-center">
+                      <div className="w-3 h-3 rounded-full bg-blue-500 mr-2 border border-white/20"></div>{" "}
+                      Nitrogen (N)
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className={`absolute top-4 right-4 bg-slate-800/90 backdrop-blur-sm border border-blue-500/50 p-4 rounded-lg text-white text-xs space-y-3 pointer-events-none w-64 md:w-72 shadow-lg transition-opacity duration-300 max-h-[calc(100%-2rem)] overflow-y-auto custom-scrollbar ${isKeyPointsHidden ? "opacity-0" : "opacity-100"}`}
+                >
+                  <div className="font-bold text-blue-300 border-b border-slate-600 pb-1 text-sm sticky top-0 bg-slate-800/90 pt-1">
+                    Thông tin thêm
+                  </div>
+                  <div>
+                    <span className="text-yellow-400 font-bold">
+                      1. Liên kết Phosphoester:
+                    </span>
+                    <br />
+                    Nối gốc Phosphate (P) với C5' của đường.
+                  </div>
+                  <div>
+                    <span className="text-green-400 font-bold">
+                      2. Liên kết N-Glycosidic:
+                    </span>
+                    <br />
+                    Nối C1' của đường với Nitrogenous Base.
+                  </div>
+                  <div>
+                    <span className="text-pink-400 font-bold">
+                      3. Gốc 3'-OH của đường:
+                    </span>
+                    <br />
+                    Điểm mấu chốt để hình thành liên kết <em>
+                      Phosphodiester
+                    </em>{" "}
+                    với nucleotide tiếp theo.
+                  </div>
+                  <div className="border-t border-slate-600 pt-2 mt-2">
+                    <span className="text-cyan-400 font-bold">
+                      4. Vị trí C2' (Loại đường):
+                    </span>
+                    <br />
+                    <div className="mt-1 leading-relaxed">
+                      {isRNA ? (
+                        <>
+                          <span className="text-rose-400 font-bold">
+                            RNA (Ribose):
+                          </span>{" "}
+                          Có nguyên tử Oxy (nhóm -OH) ở vị trí C2'.
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-slate-400 font-bold">
+                            DNA (Deoxyribose):
+                          </span>{" "}
+                          Thiếu nguyên tử Oxy ở vị trí này.
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-row flex-nowrap justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200 mb-8 gap-4 shadow-sm overflow-x-auto">
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-sm font-medium text-slate-500 flex items-center whitespace-nowrap">
+                    <TagIcon /> Đang hiển thị:
+                  </span>
+                  <span
+                    className={`font-bold px-4 py-1.5 rounded-full border shadow-sm text-sm whitespace-nowrap text-center w-[160px] ${isRNA ? "bg-rose-100 text-rose-800 border-rose-200" : "bg-cyan-100 text-cyan-800 border-cyan-200"}`}
+                  >
+                    {isRNA ? "Ribose (RNA)" : "Deoxyribose (DNA)"}
+                  </span>
+                </div>
+                <div className="flex flex-row flex-nowrap justify-center gap-3 shrink-0">
+                  <button
+                    onClick={() => setIsRNA(!isRNA)}
+                    className="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 px-5 rounded-lg shadow-sm transition-colors text-sm border border-cyan-500 flex justify-center items-center whitespace-nowrap w-[180px]"
+                  >
+                    <ArrowIcon /> Đổi thành {isRNA ? "DNA" : "RNA"}
+                  </button>
+                  <button
+                    onClick={() => setIsKeyPointsHidden(!isKeyPointsHidden)}
+                    className={`text-white font-bold py-2.5 px-5 rounded-lg shadow-sm transition-colors text-sm border flex justify-center items-center whitespace-nowrap w-[200px] ${isKeyPointsHidden ? "bg-slate-600 hover:bg-slate-500 border-slate-500" : "bg-indigo-600 hover:bg-indigo-500 border-indigo-500"}`}
+                  >
+                    {isKeyPointsHidden ? (
+                      <>
+                        <EyeIcon /> Hiện thông tin thêm
+                      </>
+                    ) : (
+                      <>
+                        <EyeOffIcon /> Ẩn thông tin thêm
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-base">
+                <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-100 hover:shadow-md transition-shadow">
+                  <strong className="text-yellow-800 flex items-center mb-2">
+                    <span className="w-6 h-6 rounded-full bg-yellow-200 flex items-center justify-center mr-2">
+                      1
+                    </span>{" "}
+                    Gốc Phosphate
+                  </strong>
+                  <p className="text-slate-600">
+                    Nhóm PO₄³⁻ liên kết với C5' của đường. Cung cấp tính axit và
+                    mang điện tích âm cho phân tử.
+                  </p>
+                </div>
+                <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 hover:shadow-md transition-shadow">
+                  <strong className="text-blue-800 flex items-center mb-2">
+                    <span className="w-6 h-6 rounded-full bg-blue-200 flex items-center justify-center mr-2">
+                      2
+                    </span>{" "}
+                    Đường (Pentose)
+                  </strong>
+                  <p className="text-slate-600 mb-2">
+                    Đường 5 Carbon, phân thành 2 loại:
+                  </p>
+                  <ul className="list-disc list-inside text-slate-600 space-y-1">
+                    <li>
+                      <strong>Deoxyribose:</strong> Có trong DNA (thiếu 1 nguyên
+                      tử Oxy ở C2').
+                    </li>
+                    <li>
+                      <strong>Ribose:</strong> Có trong RNA.
+                    </li>
+                  </ul>
+                </div>
+                <div className="bg-green-50 p-4 rounded-xl border border-green-100 hover:shadow-md transition-shadow">
+                  <strong className="text-green-800 flex items-center mb-2">
+                    <span className="w-6 h-6 rounded-full bg-green-200 flex items-center justify-center mr-2">
+                      3
+                    </span>{" "}
+                    Nitrogenous Base
+                  </strong>
+                  <p className="text-slate-600 mb-2">
+                    Gồm 5 loại chia thành 2 nhóm:
+                  </p>
+                  <ul className="list-disc list-inside text-slate-600 space-y-1">
+                    <li>
+                      <strong>Purine (lớn):</strong> Adenine (A), Guanine (G).
+                    </li>
+                    <li>
+                      <strong>Pyrimidine (nhỏ):</strong> Thymine (T), Cytosine
+                      (C), Uracil (U).
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={exportToGLB}
+              className="px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-md bg-emerald-600 text-white hover:bg-emerald-500 scale-105 ml-4"
+            >
+              ⬇ Tải mô hình cho PowerPoint (.glb)
+            </button>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<NucleotideApp />);
+    </script>
+  </body>
+</html>
